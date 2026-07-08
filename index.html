@@ -605,6 +605,66 @@
             z-index: 0;
             will-change: transform, opacity;
         }
+
+        /* ===== 좌측 플로팅 메뉴 (섹션2부터 표시) ===== */
+        #float-nav {
+            position: fixed;
+            left: 22px;
+            top: 50%;
+            transform: translateY(-50%) translateX(-20px);
+            z-index: 45;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .45s ease, transform .45s ease;
+            font-family: 'Noto Sans KR', sans-serif;
+            /* 검정/빨강/흰색 등 어떤 섹션 위에서도 읽히도록 반투명 카드 배경 */
+            background: rgba(244, 244, 240, 0.82);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            padding: 16px 20px 16px 14px;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+            border: 1px solid rgba(0, 0, 0, 0.06);
+        }
+        #float-nav.show {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(-50%) translateX(0);
+        }
+        #float-nav .fn-group { margin-bottom: 16px; }
+        #float-nav .fn-group:last-child { margin-bottom: 0; }
+        #float-nav .fn-head {
+            font-size: 16px;          /* 1차 메뉴 글자크기 16 */
+            font-weight: 700;
+            color: #222222;
+            letter-spacing: -0.02em;
+            margin-bottom: 6px;
+            padding-left: 10px;
+            border-left: 3px solid #CE4545;
+            line-height: 1.2;
+        }
+        #float-nav .fn-sub {
+            list-style: none;
+            margin: 0;
+            padding: 0 0 0 18px;       /* 2차 메뉴 들여쓰기 */
+        }
+        #float-nav .fn-sub li { margin: 2px 0; }
+        #float-nav .fn-sub a {
+            display: inline-block;
+            font-size: 15px;           /* 2차 메뉴 글자크기 15 */
+            font-weight: 500;
+            color: #555555;
+            text-decoration: none;
+            padding: 2px 0;
+            transition: color .2s ease, transform .2s ease;
+        }
+        #float-nav .fn-sub a:hover {
+            color: #CE4545;
+            transform: translateX(3px);
+        }
+        @media (max-width: 767px) {
+            #float-nav { left: 10px; padding: 12px 14px 12px 10px; }
+        }
     </style>
     <link rel="stylesheet" href="css/style.css">
 </head>
@@ -612,6 +672,26 @@
 
     <!-- BGM 오디오 요소 -->
     <audio id="bgm" src="music/15gi.mp3" loop></audio>
+
+    <!-- ===== 좌측 플로팅 메뉴 (섹션2부터 나타남) ===== -->
+    <nav id="float-nav" aria-label="바로가기 메뉴">
+        <div class="fn-group">
+            <div class="fn-head">HRD 후기</div>
+            <ul class="fn-sub">
+                <li><a href="https://www.work24.go.kr/hr/a/a/3100/selectTracseDetl.do?tracseId=AIG20230000431280&tracseTme=1&cstmConsTme=&crseTracseSe=C0061&trainstCstmrId=500020054642&tracseReqstsC" target="_blank" rel="noopener">14기</a></li>
+                <li><a href="https://www.work24.go.kr/hr/a/a/3100/selectTracseDetl.do?tracseId=AIG20230000438930&tracseTme=1&cstmConsTme=&crseTracseSe=C0061&trainstCstmrId=500020054642&tracseReqstsCd=&focusId=" target="_blank" rel="noopener">15기</a></li>
+                <li><a href="https://www.work24.go.kr/hr/a/a/3100/selectTracseDetl.do?tracseId=AIG20240000485692&tracseTme=1&cstmConsTme=&crseTracseSe=C0061&trainstCstmrId=500020054642&tracseReqstsCd=&focusId=" target="_blank" rel="noopener">16기</a></li>
+                <li><a href="https://www.work24.go.kr/hr/a/a/3300/selectStdgEmrt.do?tracseId=AIG20240000485678&tracseTme=1&trainstCstmrId=500020054642&crseTracseSe=C0061&mainTracseSe=C0054&prtcmpSeqNo=" target="_blank" rel="noopener">17기</a></li>
+            </ul>
+        </div>
+        <div class="fn-group">
+            <div class="fn-head">크라톡</div>
+            <ul class="fn-sub">
+                <li><a href="https://crownyclass.com/community.html?board=interview" target="_blank" rel="noopener">1) 면접후기</a></li>
+                <li><a href="https://crownyclass.com/community.html?board=showcase" target="_blank" rel="noopener">2) 작품자랑</a></li>
+            </ul>
+        </div>
+    </nav>
 
     <!-- 풀스크린 흰 번쩍 오버레이 (각 줄 펼침 순간 잠깐 번쩍) -->
     <div id="s1-flash"></div>
@@ -2180,6 +2260,22 @@
             window.addEventListener('resize', syncHeroImage, { passive: true });
             // 초기 1회 동기화
             requestAnimationFrame(syncHeroImage);
+
+            // ===== 좌측 플로팅 메뉴: 두번째 섹션(section2)부터 표시 =====
+            // 섹션1(히어로)은 GSAP 핀으로 스크롤 구간이 길어 offsetHeight 기준은 부정확.
+            // → section2 가 화면 하단(60%)까지 올라오면 표시, 이후 모든 섹션에서 유지.
+            (() => {
+                const floatNav = document.getElementById('float-nav');
+                const sec2 = document.getElementById('section2');
+                if (!floatNav || !sec2) return;
+                const updateFloatNav = () => {
+                    const top = sec2.getBoundingClientRect().top;
+                    floatNav.classList.toggle('show', top < window.innerHeight * 0.6);
+                };
+                window.addEventListener('scroll', updateFloatNav, { passive: true });
+                window.addEventListener('resize', updateFloatNav, { passive: true });
+                updateFloatNav();
+            })();
 
             // 섹션2(bg-black)가 화면에 보이는 동안에는 multiply 블렌드가
             // 이미지를 검게 만들어 사라지므로 normal 로 전환한다.
