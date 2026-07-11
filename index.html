@@ -709,8 +709,60 @@
             color: #CE4545;
             transform: translateX(3px);
         }
+        /* ===== 모바일: 플로팅 메뉴 열기/닫기 버튼 (화면 좌측 중앙, 스크롤 고정) ===== */
+        #float-nav-toggle { display: none; }
+
         @media (max-width: 767px) {
-            #float-nav { left: 10px; padding: 12px 14px 12px 10px; max-height: 70vh; }
+            #float-nav {
+                left: 0;
+                padding: 12px 16px 12px 12px;
+                max-height: 70vh;
+                border-radius: 0 12px 12px 0;
+            }
+            /* 모바일에서는 show 상태여도 기본은 화면 왼쪽 밖에 숨김 → 토글 버튼으로 열기 */
+            #float-nav.show {
+                transform: translateY(-50%) translateX(-110%);
+                pointer-events: none;
+            }
+            #float-nav.show.mobile-open {
+                transform: translateY(-50%) translateX(0);
+                pointer-events: auto;
+            }
+
+            #float-nav-toggle {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                position: fixed;
+                left: 0;
+                top: 50%;
+                transform: translateY(-50%);
+                z-index: 46;
+                width: 34px;
+                height: 58px;
+                background: rgba(244, 244, 240, 0.92);
+                backdrop-filter: blur(6px);
+                -webkit-backdrop-filter: blur(6px);
+                border: 1px solid rgba(0, 0, 0, 0.06);
+                border-left: none;
+                border-radius: 0 10px 10px 0;
+                box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+                color: #CE4545;
+                cursor: pointer;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity .45s ease, left .45s ease;
+            }
+            #float-nav-toggle.show {
+                opacity: 1;
+                pointer-events: auto;
+            }
+            #float-nav-toggle .fnt-icon {
+                width: 18px;
+                height: 18px;
+                transition: transform .3s ease;
+            }
+            #float-nav-toggle.open .fnt-icon { transform: rotate(180deg); }
         }
     </style>
     <link rel="stylesheet" href="css/style.css">
@@ -756,6 +808,11 @@
             </li>
         </ul>
     </nav>
+
+    <!-- 모바일 전용: 플로팅 메뉴 열기/닫기 버튼 (화면 좌측 중앙 고정, 스크롤 따라다님) -->
+    <button type="button" id="float-nav-toggle" aria-label="바로가기 메뉴 열기" aria-expanded="false" aria-controls="float-nav">
+        <svg class="fnt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/></svg>
+    </button>
 
     <!-- 풀스크린 흰 번쩍 오버레이 (각 줄 펼침 순간 잠깐 번쩍) -->
     <div id="s1-flash"></div>
@@ -2331,15 +2388,55 @@
             // → section2 가 화면 하단(60%)까지 올라오면 표시, 이후 모든 섹션에서 유지.
             (() => {
                 const floatNav = document.getElementById('float-nav');
+                const navToggle = document.getElementById('float-nav-toggle');
                 const sec2 = document.getElementById('section2');
                 if (!floatNav || !sec2) return;
                 const updateFloatNav = () => {
                     const top = sec2.getBoundingClientRect().top;
-                    floatNav.classList.toggle('show', top < window.innerHeight * 0.6);
+                    const show = top < window.innerHeight * 0.6;
+                    floatNav.classList.toggle('show', show);
+                    if (navToggle) {
+                        navToggle.classList.toggle('show', show);
+                        // 메뉴가 사라지는 구간(섹션1)으로 돌아가면 모바일 메뉴도 닫는다
+                        if (!show && floatNav.classList.contains('mobile-open')) {
+                            floatNav.classList.remove('mobile-open');
+                            navToggle.classList.remove('open');
+                            navToggle.setAttribute('aria-expanded', 'false');
+                            navToggle.style.left = '0px';
+                        }
+                    }
                 };
                 window.addEventListener('scroll', updateFloatNav, { passive: true });
                 window.addEventListener('resize', updateFloatNav, { passive: true });
                 updateFloatNav();
+            })();
+
+            // ===== 좌측 플로팅 메뉴: 모바일 토글 버튼 (열기/닫기) =====
+            (() => {
+                const floatNav = document.getElementById('float-nav');
+                const navToggle = document.getElementById('float-nav-toggle');
+                if (!floatNav || !navToggle) return;
+                const closeNav = () => {
+                    floatNav.classList.remove('mobile-open');
+                    navToggle.classList.remove('open');
+                    navToggle.setAttribute('aria-expanded', 'false');
+                    navToggle.setAttribute('aria-label', '바로가기 메뉴 열기');
+                    navToggle.style.left = '0px';
+                };
+                navToggle.addEventListener('click', () => {
+                    const isOpen = floatNav.classList.toggle('mobile-open');
+                    navToggle.classList.toggle('open', isOpen);
+                    navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                    navToggle.setAttribute('aria-label', isOpen ? '바로가기 메뉴 닫기' : '바로가기 메뉴 열기');
+                    // 열리면 버튼을 메뉴 오른쪽 가장자리에 붙여서 함께 이동
+                    navToggle.style.left = isOpen ? `${floatNav.offsetWidth}px` : '0px';
+                });
+                // 모바일에서 메뉴 항목(섹션 이동/외부 링크) 클릭 시 메뉴 닫기
+                floatNav.querySelectorAll('.fn-link, .fn-sub a').forEach((el) => {
+                    el.addEventListener('click', () => {
+                        if (floatNav.classList.contains('mobile-open')) closeNav();
+                    });
+                });
             })();
 
             // ===== 좌측 플로팅 메뉴: 1차 메뉴 클릭 시 해당 섹션으로 스크롤 이동 =====
